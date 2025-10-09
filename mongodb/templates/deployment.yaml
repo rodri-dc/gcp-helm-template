@@ -1,0 +1,69 @@
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.deployConfig -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: {{ $info.label }}
+  name: {{ $info.name }}-kubernetes-operator
+  namespace: {{ $info.namespace }}
+spec:
+  replicas: {{ $config.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $info.label }}-kubernetes-operator
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 1
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: {{ $info.label }}-kubernetes-operator
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+          - labelSelector:
+              matchExpressions:
+              - key: name
+                operator: In
+                values:
+                - {{ $info.name }}-kubernetes-operator
+            topologyKey: kubernetes.io/hostname
+      containers:
+      - command:
+        - /usr/local/bin/entrypoint
+        env:
+        {{- range $index, $val := $config.env }}
+        - name: {{ $val.name }}
+          {{- if $val.valueFrom }}
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: {{ $val.valueFrom.fieldRef.fieldPath }}
+          {{- else if $val.value }}
+          value: {{ $val.value }}
+          {{- end }}
+        {{- end }}
+        {{- with $config.image }}
+        image: {{ .image }}:{{ .tag }}
+        name: {{ .name }}
+        {{- end }}
+        resources:
+          limits:
+            cpu: {{ $config.limitCpu }}
+            memory: {{ $config.limitMem }}
+          requests:
+            cpu: {{ $config.requestCpu }}
+            memory: {{ $config.requestMem }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          runAsUser: 2000
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: {{ $config.serviceAccountName}}

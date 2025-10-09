@@ -1,0 +1,20 @@
+deployConfig:
+  args: "[--include-system-metrics]"
+
+monitorProtocolPorts:
+  port: 9121
+  interval: 30s
+
+pvcConfig:
+  accessModes: "ReadWriteOnce"
+  storage: 100Mi
+  storageClassName: standard-rwo
+
+gw:
+  enabled: false
+
+selector:
+  enabled: false
+
+svcConfig:
+  appProtocol: HTTPS

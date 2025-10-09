@@ -1,0 +1,23 @@
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.monitorConfig -}}
+{{- $resource := lookup "v1" "Deployment" "{{$info.namespace}}" "{{$info.name}}" -}}
+{{- if $resource }}
+apiVersion: monitoring.googleapis.com/v1
+kind: PodMonitoring
+metadata:
+  name: {{ $info.name }}
+  namespace: {{$info.namespace }} 
+  labels:
+    app: {{ $info.label }}
+    app.kubernetes.io/part-of: google-cloud-managed-prometheus
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $config.matchLabels }} 
+  endpoints:
+  {{- with $root.Values.monitorProtocolPorts }}
+  - port: {{ .port }}
+    interval: {{ .interval }}
+  {{- end }}
+{{- end }}

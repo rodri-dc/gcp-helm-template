@@ -1,0 +1,42 @@
+{{- $root := . -}}
+{{- $info := .Values.mongoInfo -}}
+{{- $config := .Values.mongoConfig -}}
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $info.name }}-admin-password
+  namespace: {{ $config.namespace }}
+type: Opaque
+stringData:
+  password:
+---
+{{- $root := . -}}
+{{- $info := .Values.mongoInfo -}}
+{{- $config := .Values.mongoConfig -}}
+apiVersion: mongodbcommunity.mongodb.com/v1
+kind: MongoDBCommunity
+metadata:
+  name: {{ $info.name }}
+  namespace: {{ $info.namespace }}
+spec:
+  {{- with $config }}
+  members: {{ .members }}
+  type: {{ .type }}
+  version: {{ .version | quote }}
+  security:
+    authentication:
+      modes: {{ .modes | upper }}
+  {{- end }}
+  users:
+    - name: {{ $info.name }}
+      db: {{ $config.db }}
+      passwordSecretRef:
+        name: {{ $info.name }}-admin-password
+      roles:
+      {{- range $index, $roleValue := $root.Values.role }}
+      - name: {{ $roleValue.name }}
+        db: {{ $roleValue.db }}
+      {{- end }}
+      scramCredentialsSecretName: {{ $info.scramName }}
+  additionalMongodConfig:
+    storage.wiredTiger.engineConfig.journalCompressor: {{ $info.compressor }}

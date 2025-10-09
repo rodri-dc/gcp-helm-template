@@ -1,0 +1,38 @@
+{{- define "service" -}}
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.svcConfig -}}
+apiVersion: v1
+kind: Service
+metadata:
+ labels:
+   app: {{ $info.label }}
+ name: {{ $info.name }}-service
+ namespace: {{ $info.namespace }}
+spec:
+ ports:
+  {{- if $root.Values.gw.enabled }}
+  - port: {{ $config.port }}
+    protocol: {{ $config.protocol }}
+    targetPort: {{ $config.targetPort }}
+    appProtocol: {{ $config.appProtocol }}
+  {{- else }}
+  - port: {{ $config.port }}
+    protocol: {{ $config.protocol }}
+    targetPort: {{ $config.targetPort }}
+  {{- end }}
+ selector:
+  {{- if $root.Values.selector.enabled }}
+  {{- range $i,$e := until ($root.Values.ssConfig.replicas | int) }}
+  pod-name: {{ $info.name}}-{{ $i }}
+  {{- end }}
+  {{- end }}
+  app: {{ $info.label }}
+ sessionAffinity: None
+ loadBalancerIP: {{ $root.Values.service.lbip | default "None"}}
+ {{- if $root.Values.service.lbenabled }}
+ type: LoadBalancer
+ {{- else }}
+ type: ClusterIP
+ {{- end }}
+{{- end -}}

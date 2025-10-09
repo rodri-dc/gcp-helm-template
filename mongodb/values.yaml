@@ -1,0 +1,101 @@
+deployConfig:
+  serviceAccountName: mongodb-kubernetes-operator
+  env:
+  - name: OPERATOR_NAME
+    value: mongodb-kubernetes-operator
+  - name: AGENT_IMAGE
+    value: quay.io/mongodb/mongodb-agent-ubi:107.0.7.8596-1
+  - name: VERSION_UPGRADE_HOOK_IMAGE
+    value: quay.io/mongodb/mongodb-kubernetes-operator-version-upgrade-post-start-hook:1.0.9
+  - name: READINESS_PROBE_IMAGE
+    value: quay.io/mongodb/mongodb-kubernetes-readinessprobe:1.0.20
+  - name: MONGODB_IMAGE
+    value: mongodb-community-server
+  - name: MONGODB_REPO_URL
+    value: quay.io/mongodb
+  - name: WATCH_NAMESPACE
+    valueFrom:
+      fieldRef:
+        apiVersion: v1
+        fieldPath: metadata.namespace
+  - name: POD_NAME
+    valueFrom:
+      fieldRef:
+        apiVersion: v1
+        fieldPath: metadata.name
+
+ssConfig:
+  mongodContainer:
+    env:
+    - name: AGENT_STATUS_FILEPATH
+      value: /healthstatus/agent-health-status.json
+    volumeMounts:
+    - mountPath: /data
+      name: data-volume
+    - mountPath: /healthstatus
+      name: healthstatus
+    - mountPath: /hooks
+      name: hooks
+    - mountPath: /var/lib/mongodb-mms-automation/authentication
+      name: ia-mongodb-keyfile
+    - mountPath: /var/log/mongodb-mms-automation
+      name: mongodb-log-pvc
+    - mountPath: /tmp
+      name: tmp
+  mongodAgent:
+    env:
+    - name: AGENT_STATUS_FILEPATH
+      value: /var/log/mongodb-mms-automation/healthstatus/agent-health-statujson
+    - name: AUTOMATION_CONFIG_MAP
+      value: ia-mongodb-config
+    - name: HEADLESS_AGENT
+      value: "true"
+    - name: POD_NAMESPACE
+      valueFrom:
+        fieldRef:
+          apiVersion: v1
+          fieldPath: metadata.namespace
+    volumeMounts:
+    - mountPath: /opt/scripts
+      name: agent-scripts
+    - mountPath: /data
+      name: mongodb-data-pvc
+    - mountPath: /var/log/mongodb-mms-automation/healthstatus
+      name: healthstatus
+    - mountPath: /var/lib/mongodb-mms-automation/authentication
+      name: ia-mongodb-keyfile
+    - mountPath: /var/log/mongodb-mms-automation
+      name: mongodb-log-pvc
+    - mountPath: /tmp
+      name: tmp
+    - mountPath: /var/lib/automation/config
+      name: automation-config
+      readOnly: true
+  mongodPostHook:
+    volumeMounts:
+    - mountPath: /hooks
+      name: hooks
+  mongodReadinessProbe:
+    volumeMounts:
+    - mountPath: /opt/scripts
+      name: agent-scripts
+  serviceAccountName: mongodb-database
+  volumeNames:
+    - agent-scripts
+    - mongodb-data-pvc
+    - healthstatus
+    - ia-mongodb-keyfile
+    - mongodb-log-pvc
+    - tmp
+    - automation-config
+    - hooks
+  pvcRetentionPolicy: Retain # other option is: Delete
+
+selector:
+  enabled: true
+
+gw:
+  enabled: false
+
+svcConfig:
+  appProtocol: HTTPS

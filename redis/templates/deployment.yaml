@@ -1,0 +1,51 @@
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.deployConfig -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: {{ $info.label }}
+  name: {{ $info.name }}
+  namespace: {{ $info.namespace }}
+spec:
+  replicas: {{ $config.replicas}}
+  selector:
+    matchLabels:
+      app: {{ $info.label }}
+  strategy:
+    type: {{ $config.strategyType }}
+  template:
+    metadata:
+      labels:
+        app: {{ $info.label }}
+      namespace: {{ $info.namespace }}
+    spec:
+      containers:
+      {{- with $config.image }}
+      - image: {{ .image }}:{{ .tag }}
+        name: {{ .name }}
+      {{- end }}
+        ports:
+        - containerPort: {{ $config.port }}
+          protocol: {{ $config.protocol }}
+        resources: {}
+        volumeMounts:
+        - mountPath: {{ $config.volumePath }}
+          name: {{ $config.volumeName }}
+      {{- if $root.Values.telemetry.enabled }}
+      - image: {{ $config.initImage.image }}:{{ $config.initImage.tag }}
+        name: {{ $config.initImage.name }}
+        args: {{ $config.args }}
+        resources:
+          requests:
+            cpu: {{ $config.cpu }}
+            memory: {{ $config.mem }}
+        ports:
+        - name: {{ $config.name }}
+          containerPort: {{ $config.initPort }}
+      {{- end }}
+      volumes:
+      - name: {{ $config.volumeName }}
+        persistentVolumeClaim:
+          claimName: {{ $config.volumeName }}

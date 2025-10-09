@@ -1,0 +1,8 @@
+gw:
+  enabled: false
+
+selector:
+  enabled: false
+
+svcConfig:
+  appProtocol: HTTPS

@@ -1,0 +1,127 @@
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.config -}}
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: Gateway
+metadata:
+  name: {{ $info.name }}-https
+  namespace: {{ $info.namespace }}
+spec:
+  gatewayClassName: {{ $config.gatewayClassName }}
+  listeners:
+  - name: {{ $root.Values.protocolPorts.appProtocol | lower }}
+    protocol: {{ $root.Values.protocolPorts.appProtocol }}
+    port: {{ $root.Values.protocolPorts.port }}
+    tls:
+      mode: {{ $config.modeType }}
+      certificateRefs:
+      - name: {{ $config.certificateRef }}
+        kind: Secret
+        group: ""
+    allowedRoutes:
+      kinds:
+        - kind: {{ $config.allowedRoutes }}
+      namespaces:
+        from: {{ $config.routesNamespaces }}
+  addresses:
+  - type: {{ $config.addressesType }}
+    value: {{ $config.addressesValue }}
+---
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.config -}}
+apiVersion: networking.gke.io/v1
+kind: GCPGatewayPolicy
+metadata:
+  name: {{ $info.name }}-policy
+  namespace: {{ $info.namespace }}
+spec:
+  default:
+    sslPolicy: {{ $config.sslPolicy }}
+  targetRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: {{ $info.name }}-https
+---
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.config -}}
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: HTTPRoute
+metadata:
+  name: {{ $info.name }}-https-routes 
+spec:
+  parentRefs:
+  - kind: Gateway
+    name: {{ $info.name }}-https 
+  hostnames:
+  - {{ $config.hostnames | quote }}
+  rules:
+  - backendRefs:
+    - name: {{ $info.frontendName }}-ssl-gw-service
+      port: {{ $root.Values.protocolPorts.frontendPort }}
+  - matches:
+    - path:
+        type: PathPrefix
+        value: {{ $config.pathPrefix }}
+    backendRefs:
+    - name: {{ $info.backendName }}-service 
+      port: {{ $root.Values.protocolPorts.backendPort }}
+---
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.config -}}
+apiVersion: networking.gke.io/v1
+kind: HealthCheckPolicy
+metadata:
+  name: {{ $info.frontendName }}-healthcheck
+  namespace: {{ $info.namespace }}
+spec:
+  default:
+    checkIntervalSec: {{ $config.checkIntervalSec }}
+    timeoutSec: {{ $config.timeoutSec }}
+    healthyThreshold: {{ $config.healthyThreshold }}
+    unhealthyThreshold: {{ $config.unhealthyThreshold }}
+    logConfig:
+      enabled: {{ $config.logConfig }}
+    config:
+      type: {{ $root.Values.protocolPorts.appProtocol }}
+      httpsHealthCheck:
+        port: {{ $root.Values.protocolPorts.targetPort }}
+        requestPath:  {{ $config.requestPath }}
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ $info.frontendName }}-ssl-gw 
+---
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.config -}}
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: {{ $info.frontendName }}-timeout-policy
+  namespace: {{ $info.namespace }}
+spec:
+  default:
+    timeoutSec: {{ $config.frontendTimeoutSec }}
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ $info.frontendName }}-ssl-gw
+---
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.config -}}
+apiVersion: networking.gke.io/v1
+kind: GCPBackendPolicy
+metadata:
+  name: {{ $info.backendName }}-timeout-policy
+  namespace: {{ $info.namespace }}
+spec:
+  default:
+    timeoutSec: {{ $config.backendTimeoutSec }}
+  targetRef:
+    group: ""
+    kind: Service
+    name: {{ $info.backendName }}-service 

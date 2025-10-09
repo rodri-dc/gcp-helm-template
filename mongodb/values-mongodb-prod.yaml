@@ -1,0 +1,100 @@
+info:
+  name: mongodb
+  label: mongodb
+  namespace: mongodb
+
+mongoInfo:
+  name: mongodb
+  namespace: mongodb
+  scramName: my-scram
+  compressor: zlib
+
+mongoConfig:
+  members: 3
+  type: ReplicaSet
+  version: 6.0.5
+  modes: ["scram"]
+  db: admin
+
+role:
+  - name: clusterAdmin
+    db: admin
+  - name: userAdminAnyDatabase
+    db: admin
+  - name: clusterAdmin
+    db: internal-audit
+  - name: dbOwner
+    db: internal-audit
+
+deployConfig:
+  replicas: 1
+  image:
+    name: mongodb-kubernetes-operator
+    image: quay.io/mongodb/mongodb-kubernetes-operator
+    tag: 0.11.0
+  limitCpu: 1100m
+  limitMem: 1Gi
+  requestCpu: 500m
+  requestMem: 200Mi
+
+ssConfig:
+  replicas: 2
+  mongodContainer:
+    image:
+      name: mongod
+      image: quay.io/mongodb/mongodb-community-server
+      tag: 6.0.5-ubi8
+    limitCpu: 1
+    limitMem: 2Gi
+    requestCpu: 500m
+    requestMem: 1Gi
+  mongodAgent:
+    image:
+      name: mongodb-agent
+      image: quay.io/mongodb/mongodb-agent-ubi
+      tag: 107.0.7.8596-1
+    failureThreshold: 40
+    initialDelaySeconds: 5
+    periodSeconds: 10
+    successThreshold: 1
+    timeoutSeconds: 1
+    limitCpu: 1
+    limitMem: 500m
+    requestCpu: 500m
+    requestMem: 400M
+  mongodPostHook:
+    image:
+      name: mongod-posthook
+      image: quay.io/mongodb/mongodb-kubernetes-operator-version-upgrade-post-start-hook
+      tag: 1.0.9
+    limitCpu: 1
+    limitMem: 500M
+    requestCpu: 500m
+    requestMem: 400M
+  mongodReadinessProbe:
+    image:
+      name: mongodb-agent-readinessprobe
+      image: quay.io/mongodb/mongodb-kubernetes-readinessprobe
+      tag: 1.0.20
+    limitCpu: 1
+    limitMem: 500M
+    requestCpu: 500m
+    requestMem: 400M
+
+svcConfig:
+  port: 80
+  protocol: "TCP"
+  targetPort: 30992
+
+service:
+  lbenabled: true # put false to create a ClusterIP type service
+
+pvcConfig:
+  accessModes: "ReadWriteOnce"
+  storage: 10G
+  storageClassName: standard-rwo
+
+pvcLogConfig:
+  accessModes: "ReadWriteOnce"
+  storage: 2G
+  storageClassName: standard-rwo

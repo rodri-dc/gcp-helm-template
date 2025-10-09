@@ -1,0 +1,10 @@
+info:
+  name: frontend-1-ssl-gw
+  label: frontend-1
+  namespace: prod
+
+svcConfig:
+  port: 8443
+  protocol: "TCP"
+  targetPort: 3000
+  appProtocol: HTTPS

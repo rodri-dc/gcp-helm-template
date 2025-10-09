@@ -1,0 +1,18 @@
+info:
+  name: gateway
+  frontendName: frontend-1
+  backendName: backend-1
+  namespace: prod
+
+config:
+  certificateRef: prod-ssl-cert
+  hostnames: prod.com 
+  checkIntervalSec: 5
+  timeoutSec: 5
+  frontendTimeoutSec: 90
+  backendTimeoutSec: 300
+  healthyThreshold: 1
+  unhealthyThreshold: 2
+  logConfig: true
+  pathPrefix: /api
+  requestPath: /

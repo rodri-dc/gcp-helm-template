@@ -1,0 +1,176 @@
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.ssConfig -}}
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $info.name }}
+  namespace: {{ $info.namespace }}
+  labels:
+    app: {{ $info.label }}
+spec:
+  persistentVolumeClaimRetentionPolicy:
+    whenDeleted: {{ $config.pvcRetentionPolicy }}
+    whenScaled: {{ $config.pvcRetentionPolicy }}
+  replicas: {{ $config.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $info.label }}
+  serviceName: {{ $info.name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $info.label }}
+    spec:
+      containers:
+      - args:
+        - ""
+        command:
+        - /bin/sh
+        - -c
+        - "\nif [ -e \"/hooks/version-upgrade\" ]; then\n\t#run post-start hook to
+          handle version changes (if exists)\n    /hooks/version-upgrade\nfi\n\n#
+          wait for config and keyfile to be created by the agent\nwhile ! [ -f /data/automation-mongod.conf
+          -a -f /var/lib/mongodb-mms-automation/authentication/keyfile ]; do sleep
+          3 ; done ; sleep 2 ;\n\n# start mongod with this configuration\nexec mongod
+          -f /data/automation-mongod.conf;\n\n"
+        env:
+        {{- range $index, $val := $config.mongodContainer.env }}
+        - name: {{ $val.name }}
+          value: {{ $val.value }}
+        {{- end }}
+        {{- with $config.mongodContainer }}
+        image: {{ .image.image }}:{{ .image.tag }}
+        name: {{ .image.name }}
+        resources:
+          limits:
+            cpu: {{ .limitCpu | quote }}
+            memory: {{ .limitMem }}
+          requests:
+            cpu: {{ .requestCpu }}
+            memory: {{ .requestMem }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        {{- range $index, $val := $config.mongodContainer.volumeMounts }}
+        - mountPath: {{ $val.mountPath }}
+          name: {{ $val.name }}
+        {{- end }}
+      - command:
+        - /bin/bash
+        - -c
+        - |-
+          current_uid=$(id -u)
+          declare -r current_uid
+          if ! grep -q "${current_uid}" /etc/passwd ; then
+          sed -e "s/^mongodb:/builder:/" /etc/passwd > /tmp/passwd
+          echo "mongodb:x:$(id -u):$(id -g):,,,:/:/bin/bash" >> /tmp/passwd
+          export NSS_WRAPPER_PASSWD=/tmp/passwd
+          export LD_PRELOAD=libnss_wrapper.so
+          export NSS_WRAPPER_GROUP=/etc/group
+          fi
+          agent/mongodb-agent -healthCheckFilePath=/var/log/mongodb-mms-automation/healthstatus/agent-health-status.json -serveStatusPort=5000 -cluster=/var/lib/automation/config/cluster-config.json -skipMongoStart -noDaemonize -useLocalMongoDbTools -logFile /var/log/mongodb-mms-automation/automation-agent.log -logLevel INFO -maxLogFileDurationHrs 24
+        env:
+        {{- range $index, $val := $config.mongodAgent.env }}
+        - name: {{ $val.name }}
+          {{- if $val.valueFrom }}
+          valueFrom:
+            fieldRef:
+              apiVersion: v1
+              fieldPath: {{ $val.valueFrom.fieldRef.fieldPath }}
+          {{- else if $val.value }}
+          value: {{ $val.value | quote }}
+          {{- end }}
+        {{- end }}
+        {{- with $config.mongodAgent }}
+        image: {{ .image.image }}:{{ .image.tag }}
+        name: {{ .image.name }}
+        readinessProbe:
+          exec:
+            command:
+            - /opt/scripts/readinessprobe
+          failureThreshold: {{ .failureThreshold }}
+          initialDelaySeconds: {{ .initialDelaySeconds }}
+          periodSeconds: {{ .periodSeconds }}
+          successThreshold: {{ .sucessThreshold }}
+          timeoutSeconds: {{ .timeoutSeconds }}
+        resources:
+          limits:
+            cpu: {{ .limitCpu | quote }}
+            memory: {{ .limitMem }}
+          requests:
+            cpu: {{ .requestCpu }}
+            memory: {{ .requestMem }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        {{- range $index, $val := $config.mongodAgent.volumeMounts }}
+        - mountPath: {{ $val.mountPath }} 
+          name: {{ $val.name }}
+          {{- if $val.readOnly }}
+          readOnly: {{ $val.readOnly }}
+          {{- end }}
+        {{- end }}
+      initContainers:
+      - command:
+        - cp
+        - version-upgrade-hook
+        - /hooks/version-upgrade
+        {{- with $config.mongodPostHook }}
+        image: {{ .image.image }}:{{ .image.tag }}
+        name: {{ .image.name }}
+        resources:
+          limits:
+            cpu: {{ .limitCpu | quote }}
+            memory: {{ .limitMem }}
+          requests:
+            cpu: {{ .requestCpu }}
+            memory: {{ .requestMem }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        {{- range $index, $val := $config.mongodPostHook.volumeMounts }}
+        - mountPath: {{ $val.mountPath }}
+          name: {{ $val.name }}
+        {{- end }}
+      - command:
+        - cp
+        - /probes/readinessprobe
+        - /opt/scripts/readinessprobe
+        {{- with $config.mongodReadinessProbe }}
+        image: {{ .image.image }}:{{ .image.tag }}
+        name: {{ .image.name }}
+        resources:
+          limits:
+            cpu: {{ .limitCpu | quote }}
+            memory: {{ .limitMem }}
+          requests:
+            cpu: {{ .requestCpu }}
+            memory: {{ .requestMem }}
+        {{- end }}
+        securityContext:
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+        volumeMounts:
+        {{- range $index, $val := $config.mongodReadinessProbe.volumeMounts }}
+        - mountPath: {{ $val.mountPath }}
+          name: {{ $val.name }}
+        {{- end }}
+      securityContext:
+        fsGroup: 2000
+        runAsNonRoot: true
+        runAsUser: 2000
+      serviceAccountName: {{ $config.serviceAccountName }}
+      volumes:
+      {{- range $index, $val := $config.volumeNames }}
+      - name: {{ $val }}
+        emptyDir: {}
+      {{- end }}
+  updateStrategy:
+    type: RollingUpdate

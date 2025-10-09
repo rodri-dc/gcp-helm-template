@@ -1,0 +1,38 @@
+info:
+  name: redis
+  label: redis
+  namespace: redis-dev
+
+# to enable telemetry put true, else false do disable
+telemetry:
+  enabled: true
+
+monitorConfig:
+  matchLabels: redis-exporter
+
+deployConfig:
+  replicas: 1
+  image:
+    name: rc-redis-local
+    image: redis
+    tag: alpine
+  initImage:
+    name: redis-exporter
+    image: oliver006/redis_exporter
+    tag: v1.43.1
+  cpu: 100m
+  mem: 100Mi
+  volumeName: redis
+  volumePath: /data
+  port: 6379
+  protocol: "TCP"
+  name: prometheus
+  initPort: 9121
+
+svcConfig:
+  port: 6379
+  protocol: "TCP"
+  targetPort: 6379
+
+service:
+  lbenabled: false

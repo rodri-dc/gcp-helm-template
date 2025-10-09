@@ -1,0 +1,9 @@
+info:
+  name: backend-1
+  label: backend-1
+  namespace: dev
+
+svcConfig:
+  port: 5000
+  protocol: "TCP"
+  targetPort: 5000

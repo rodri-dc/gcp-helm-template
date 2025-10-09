@@ -1,0 +1,39 @@
+{{- define "persistentvolumeclaim" -}}
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.pvcConfig -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: {{ $info.label }}
+  name: {{ $info.name }}-data-pvc
+  namespace: {{ $info.namespace }}
+spec:
+  accessModes:
+  - {{ $config.accessModes }}
+  resources:
+    requests:
+      storage: {{ $config.storage }}
+  storageClassName: {{ $config.storageClassName }}
+{{- end -}}
+---
+{{- define "persistentvolumeclaim-log" -}}
+{{- $root := . -}}
+{{- $info := .Values.info -}}
+{{- $config := .Values.pvcLogConfig -}}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  labels:
+    app: {{ $info.label }}
+  name: {{ $info.name }}-log-pvc
+  namespace: {{ $info.namespace }}
+spec:
+  accessModes:
+  - {{ $config.accessModes }}
+  resources:
+    requests:
+      storage: {{ $config.storage }}
+  storageClassName: {{ $config.storageClassName }}
+{{- end -}}

@@ -1,0 +1,18 @@
+config:
+  gatewayClassName: gke-l7-rilb
+  modeType: Terminate
+  allowedRoutes: HTTPRoute
+  addressesType: NamedAddress
+  addressesValue: frontend
+  routesNamespaces: All
+  sslPolicy: ssl-policy
+
+protocolPorts:
+  port: 443
+  frontendPort: 8443
+  backendPort: 5000
+  appProtocol: HTTPS
+  targetPort: 3000
+
+selector:
+  enabled: false
